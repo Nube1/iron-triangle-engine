@@ -220,3 +220,32 @@ def test_staggered_enrolment_pv_is_per_patient():
     a = simulate(Setting(enrol=(1,), k_sd=0, lam_sd=0, F=0), Scheme("l", "lump"), N=100).pv
     b = simulate(Setting(enrol=(1,) * 5, k_sd=0, lam_sd=0, F=0), Scheme("l", "lump"), N=100).pv
     assert a.mean() == pytest.approx(3.5e6) and b.mean() == pytest.approx(3.5e6)
+
+
+def test_instalment_beats_warranty_when_payer_rate_higher():
+    # Proposition: for decreasing S and r_p > r_m,
+    # A(r_p)/A(r_m) >= a(r_p)/a(r_m), so a plain instalment saves at least as much
+    for k, lam in [(1.8, 12.4), (0.8, 5), (3, 30)]:
+        for rp, rm in [(.095, .08), (.15, .05)]:
+            w = surv_annuity(rp, 15, k, lam) / surv_annuity(rm, 15, k, lam)
+            i = annuity(rp, 15) / annuity(rm, 15)
+            assert w >= i - 1e-12
+
+
+def test_manufacturer_exit_only_hurts_rebate_contracts():
+    base = dict(enrol=(5,), k_sd=0, lam_sd=0)
+    for kind in ("installment", "warranty"):
+        a = simulate(Setting(**base), Scheme(kind, kind), N=20_000).pv.mean()
+        b = simulate(Setting(exit_hazard=0.2, **base), Scheme(kind, kind), N=20_000).pv.mean()
+        assert a == pytest.approx(b)
+    a = simulate(Setting(**base), Scheme("r", "rebate"), N=20_000).pv.mean()
+    b = simulate(Setting(exit_hazard=0.2, **base), Scheme("r", "rebate"), N=20_000).pv.mean()
+    assert b > a
+
+
+def test_rebate_priced_to_participation_constraint():
+    from itf.payments import rebate_price
+    st = Setting(r_p=0.08, r_m=0.08, k_sd=0, lam_sd=0, F=0, enrol=(1,))
+    pv = simulate(st, Scheme("r", "rebate"), N=200_000).pv.mean()
+    assert pv == pytest.approx(3.5e6, rel=0.01)       # rate parity: no saving
+    assert rebate_price(3.5e6, .08, 15, 1.8, 12.4) > 3.5e6

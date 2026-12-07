@@ -11,14 +11,16 @@ A pricing and testing engine for financing one-time haemophilia gene therapies i
 | `itf/pricer.py` | Multi-period tranche pricing: protection leg, risky PV01, fair spread, upfront, funded-note coupon. |
 | `itf/bounds.py` | Linear programmes that bound tranche expected loss over every one-factor model, or over every exchangeable law, given the failure probability and a default-correlation point or band. |
 | `itf/cold_chain.py` | The parametric cold-chain derivative with explicit basis risk, and the hedge-effectiveness bound (Proposition 4). |
-| `itf/payments.py` | Payer cash flows under five schemes: lump sum, installment, warranty, warranty with CCO funding, and the same plus the PCD. Uses common random numbers, ENPC, CVaR, Gini, peak outlay and budget-ceiling breach, and the sequential decomposition. |
+| `itf/payments.py` | Payer cash flows under six schemes: lump sum, instalments, outcome-based annuity, lump sum with outcome rebate (priced to the participation constraint, lost on manufacturer exit), and CCO-funded versions, plus the PCD. Uses common random numbers, ENPC, CVaR, Gini, peak outlay and budget-ceiling breach, and the sequential decomposition. |
 
 ## Run
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q          # 29 tests
-python scripts/run_all.py    # writes results/RESULTS.md
+python -m pytest -q          # 32 tests
+python scripts/run_all.py        # writes results/RESULTS.md
+python scripts/paper_numbers.py  # every number in the manuscript -> results/paper_numbers.json
+python scripts/make_figures.py   # Figures 1 and 2 -> results/figures/
 ```
 
 ## Tests and what each guards against

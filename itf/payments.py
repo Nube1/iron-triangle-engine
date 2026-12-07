@@ -37,6 +37,16 @@ def surv_annuity(r, n, k, lam):
     return float((weibull_S(t, k, lam) * (1 + r) ** -t).sum())
 
 
+def rebate_price(V0, r, n, k, lam):
+    """Up-front price P of a lump sum with a pro-rata outcome rebate, set so
+    that the manufacturer's PV at r equals V0 when it never exits:
+    P (1 - R) = V0, R = sum_t [S(t-1) - S(t)] (n - t + 1)/n (1+r)^-t."""
+    t = np.arange(1, n + 1)
+    f = weibull_S(t - 1, k, lam) - weibull_S(t, k, lam)
+    R = float((f * (n - t + 1) / n * (1 + r) ** -t).sum())
+    return V0 / (1 - R)
+
+
 def gini(x):
     x = np.sort(np.asarray(x, float))
     n = x.size
@@ -60,6 +70,7 @@ class Setting:
     lam_sd: float = 1.5
     enrol: tuple = (5,) * 10    # patients treated in calendar years 0, 1, ...
     budget: float = 12e6        # hard annual ceiling for this programme (USD)
+    exit_hazard: float = 0.0    # annual hazard that the manufacturer leaves the market
     cold: ColdChain | None = None
     payer_bears_cold_chain: bool = True
 
@@ -67,7 +78,7 @@ class Setting:
 @dataclass
 class Scheme:
     name: str
-    kind: str                   # 'lump' | 'installment' | 'warranty'
+    kind: str                   # 'lump' | 'installment' | 'warranty' | 'rebate'
     r_fund: float | None = None  # None -> Setting.r_m
     pcd_trigger: float | None = None  # None -> no parametric cover
     pcd_loading: float = 0.0
@@ -85,6 +96,8 @@ def simulate(st: Setting, sc: Scheme, N: int = 20_000, seed: int = 20260729):
     lam = np.clip(rng.normal(st.lam0, st.lam_sd, N), 0.5, None)
     U = rng.random((N, n_pat))
     T = lam[:, None] * (-np.log(U)) ** (1 / k[:, None])          # waning time
+    # manufacturer exit time, one per scenario (drawn always, for CRN)
+    Ex = rng.exponential(1.0, N) / st.exit_hazard if st.exit_hazard > 0 else np.full(N, np.inf)
 
     # cold chain draws (always drawn, so CRN holds across schemes)
     if st.cold is not None:
@@ -108,6 +121,19 @@ def simulate(st: Setting, sc: Scheme, N: int = 20_000, seed: int = 20260729):
         elif sc.kind == "warranty":
             c = st.V0 / surv_annuity(r_f, st.n_c, st.k0, st.lam0)
             out[:, e + 1:e + 1 + st.n_c] += c * (~waned[:, :st.n_c])
+        elif sc.kind == "rebate":
+            # pay P up front (priced so the manufacturer gets V0 in PV at
+            # r_fund); if the therapy fails in contract year t it refunds the
+            # unexpired share P (n_c - t + 1)/n_c,
+            # but only if it is still in the market at calendar time e + t.
+            P = rebate_price(st.V0, r_f, st.n_c, st.k0, st.lam0)
+            out[:, e] += P
+            tf = np.ceil(T[:, j]).astype(int)                     # first year waned
+            tf = np.maximum(tf, 1)
+            hit = (tf <= st.n_c) & (Ex > e + tf)
+            refund = P * (st.n_c - tf + 1) / st.n_c
+            rows = np.nonzero(hit)[0]
+            np.add.at(out, (rows, e + tf[rows]), -refund[rows])
         else:
             raise ValueError(sc.kind)
         if st.cold is not None and st.payer_bears_cold_chain:
