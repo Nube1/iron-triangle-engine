@@ -17,7 +17,7 @@ A pricing and testing engine for financing one-time haemophilia gene therapies i
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q          # 32 tests
+python -m pytest -q          # 40 tests
 python scripts/run_all.py        # writes results/RESULTS.md
 python scripts/paper_numbers.py  # every number in the manuscript -> results/paper_numbers.json
 python scripts/make_figures.py   # Figures 1 and 2 -> results/figures/

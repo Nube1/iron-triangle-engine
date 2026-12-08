@@ -37,6 +37,44 @@ def surv_annuity(r, n, k, lam):
     return float((weibull_S(t, k, lam) * (1 + r) ** -t).sum())
 
 
+def expected_S(t, k0, lam0, k_sd, lam_sd, m=40):
+    """E[S(t)] over the seller's durability distribution (k, lam normal,
+    clipped as in the simulation), by Gauss-Hermite quadrature."""
+    t = np.asarray(t, float)
+    if k_sd == 0 and lam_sd == 0:
+        return weibull_S(t, k0, lam0)
+    x, w = np.polynomial.hermite_e.hermegauss(m)
+    w = w / w.sum()
+    kk = np.clip(k0 + k_sd * x, 0.2, None)
+    ll = np.clip(lam0 + lam_sd * x, 0.5, None)
+    S = np.exp(-(t[None, None, :] / ll[None, :, None]) ** kk[:, None, None])
+    return np.tensordot(np.outer(w, w), S, axes=([0, 1], [0, 1]))
+
+
+def priced_S(st, n):
+    """Survival curve the seller prices on (expected or nominal)."""
+    t = np.arange(0, n + 1)
+    if st.pricing == "expected":
+        return expected_S(t, st.k0, st.lam0, st.k_sd, st.lam_sd)
+    return weibull_S(t, st.k0, st.lam0)
+
+
+def annuity_factor_priced(st, r, n):
+    S = priced_S(st, n)
+    t = np.arange(1, n + 1)
+    return float((S[1:] * (1 + r) ** -t).sum())
+
+
+def rebate_price_priced(st, r, n, h=0.0):
+    """P(1 - R(h)) = V0, where R(h) is the expected PV of refunds that are paid
+    only if the manufacturer is still in the market (survival exp(-h t))."""
+    S = priced_S(st, n)
+    t = np.arange(1, n + 1)
+    f = S[:-1] - S[1:]
+    R = float((f * (n - t + 1) / n * np.exp(-h * t) * (1 + r) ** -t).sum())
+    return st.V0 / (1 - R)
+
+
 def rebate_price(V0, r, n, k, lam):
     """Up-front price P of a lump sum with a pro-rata outcome rebate, set so
     that the manufacturer's PV at r equals V0 when it never exits:
@@ -71,6 +109,10 @@ class Setting:
     enrol: tuple = (5,) * 10    # patients treated in calendar years 0, 1, ...
     budget: float = 12e6        # hard annual ceiling for this programme (USD)
     exit_hazard: float = 0.0    # annual hazard that the manufacturer leaves the market
+    pricing: str = "expected"   # seller prices on E[S(t)] ("expected") or S(t; k0, lam0)
+    shared_durability: bool = True   # one (k, lam) per scenario, or one per patient
+    pretreatment_factor: bool = True  # patients awaiting treatment stay on factor
+    admin_cost: float = 0.0     # administration/screening cost per patient at treatment
     cold: ColdChain | None = None
     payer_bears_cold_chain: bool = True
 
@@ -82,6 +124,8 @@ class Scheme:
     r_fund: float | None = None  # None -> Setting.r_m
     pcd_trigger: float | None = None  # None -> no parametric cover
     pcd_loading: float = 0.0
+    fixed_cost: float = 0.0     # one-off programme cost at year 0 (e.g. SPV set-up)
+    price_exit: bool = False    # rebate priced with exit-contingent refunds
 
 
 def simulate(st: Setting, sc: Scheme, N: int = 20_000, seed: int = 20260729):
@@ -92,10 +136,11 @@ def simulate(st: Setting, sc: Scheme, N: int = 20_000, seed: int = 20260729):
     enrol = np.repeat(np.arange(len(st.enrol)), st.enrol)       # treatment year
     n_pat = enrol.size
     span = enrol.max() + st.H + 1
-    k = np.clip(rng.normal(st.k0, st.k_sd, N), 0.2, None)
-    lam = np.clip(rng.normal(st.lam0, st.lam_sd, N), 0.5, None)
+    shape = (N, 1) if st.shared_durability else (N, n_pat)
+    k = np.clip(rng.normal(st.k0, st.k_sd, shape), 0.2, None)
+    lam = np.clip(rng.normal(st.lam0, st.lam_sd, shape), 0.5, None)
     U = rng.random((N, n_pat))
-    T = lam[:, None] * (-np.log(U)) ** (1 / k[:, None])          # waning time
+    T = lam * (-np.log(U)) ** (1 / k)                            # waning time
     # manufacturer exit time, one per scenario (drawn always, for CRN)
     Ex = rng.exponential(1.0, N) / st.exit_hazard if st.exit_hazard > 0 else np.full(N, np.inf)
 
@@ -106,27 +151,33 @@ def simulate(st: Setting, sc: Scheme, N: int = 20_000, seed: int = 20260729):
         index = index.reshape(N, n_pat)
 
     r_f = st.r_m if sc.r_fund is None else sc.r_fund
-    out = np.zeros((N, span))
+    out = np.zeros((N, span))          # therapy payments, premiums, refunds
+    fac = np.zeros((N, span))          # factor replacement, all programme patients
     pv = np.zeros(N)
     disc = (1 + st.r_p) ** -np.arange(span)
     t = np.arange(1, st.H + 1)
+    out[:, 0] += sc.fixed_cost
     for j, e in enumerate(enrol):
         snap = out[:, e:].copy()
+        out[:, e] += st.admin_cost
         waned = T[:, j:j + 1] < t[None, :]                      # (N, H)
-        out[:, e + 1:e + 1 + st.H] += st.F * waned
+        post = st.F * waned
+        fac[:, e + 1:e + 1 + st.H] += post
+        if st.pretreatment_factor and e > 0:
+            fac[:, :e] += st.F                                  # on factor while waiting
         if sc.kind == "lump":
             out[:, e] += st.V0
         elif sc.kind == "installment":
             out[:, e + 1:e + 1 + st.n_c] += st.V0 / annuity(r_f, st.n_c)
         elif sc.kind == "warranty":
-            c = st.V0 / surv_annuity(r_f, st.n_c, st.k0, st.lam0)
+            c = st.V0 / annuity_factor_priced(st, r_f, st.n_c)
             out[:, e + 1:e + 1 + st.n_c] += c * (~waned[:, :st.n_c])
         elif sc.kind == "rebate":
             # pay P up front (priced so the manufacturer gets V0 in PV at
             # r_fund); if the therapy fails in contract year t it refunds the
             # unexpired share P (n_c - t + 1)/n_c,
             # but only if it is still in the market at calendar time e + t.
-            P = rebate_price(st.V0, r_f, st.n_c, st.k0, st.lam0)
+            P = rebate_price_priced(st, r_f, st.n_c, st.exit_hazard if sc.price_exit else 0.0)
             out[:, e] += P
             tf = np.ceil(T[:, j]).astype(int)                     # first year waned
             tf = np.maximum(tf, 1)
@@ -143,9 +194,10 @@ def simulate(st: Setting, sc: Scheme, N: int = 20_000, seed: int = 20260729):
                 pay = st.V0 * (index[:, j] > sc.pcd_trigger)
                 prem = (1 + sc.pcd_loading) * _fair_premium(st.cold, sc.pcd_trigger)
                 out[:, e] += prem - pay
-        pv += (out[:, e:] - snap) @ disc[:span - e]
+        pv += (out[:, e:] - snap) @ disc[:span - e] + post @ disc[1:st.H + 1]
     pv /= n_pat      # each patient discounted to its own treatment year
-    return Result(sc.name, pv, out)
+    pv += sc.fixed_cost / n_pat
+    return Result(sc.name, pv, out + fac, out)
 
 
 _PREM_CACHE: dict = {}
@@ -162,7 +214,8 @@ def _fair_premium(cold: ColdChain, trigger: float) -> float:
 class Result:
     name: str
     pv: np.ndarray            # ENPC per patient, per iteration
-    outlay: np.ndarray        # (N, years) cohort outlay
+    outlay: np.ndarray        # (N, years) total programme outlay (therapy + factor)
+    therapy: np.ndarray = None  # (N, years) therapy outlay only
 
     def summary(self, budget: float, alpha: float = 0.95, batches: int = 20):
         pv = self.pv
@@ -174,6 +227,7 @@ class Result:
         cv = lambda x: x[x >= np.quantile(x, alpha)].mean()
         live = self.outlay[:, self.outlay.any(axis=0)]
         mx = live.max(axis=1)
+        mxt = self.therapy.max(axis=1) if self.therapy is not None else mx
         return {
             "scheme": self.name,
             "ENPC_mean": float(pv.mean()), "ENPC_se": se(np.mean),
@@ -184,6 +238,8 @@ class Result:
             "max_annual_mean": float(mx.mean()),
             "max_annual_p95": float(np.quantile(mx, 0.95)),
             "P(breach ceiling)": float((mx > budget).mean()),
+            "therapy_peak_p95": float(np.quantile(mxt, 0.95)),
+            "P(therapy breach)": float((mxt > budget).mean()),
         }
 
 
@@ -195,3 +251,82 @@ def decomposition(st: Setting, steps: list[Scheme], N=20_000, seed=20260729):
         cur["dENPC_vs_prev"] = cur["ENPC_mean"] - prev["ENPC_mean"]
         cur["dCVaR_vs_prev"] = cur["CVaR95"] - prev["CVaR95"]
     return rows
+
+
+def paired_se(a: "Result", b: "Result", batches: int = 20) -> float:
+    """Batch-means standard error of mean(a.pv - b.pv) under common random numbers."""
+    d = a.pv - b.pv
+    m = [d[i].mean() for i in np.array_split(np.arange(d.size), batches)]
+    return float(np.std(m, ddof=1) / np.sqrt(batches))
+
+
+def commitment_profile(st: Setting, sc: Scheme):
+    """Conservative (worst-case) yearly outlay of one treated patient, years
+    0..H after treatment: the therapy payment due plus factor replacement as if
+    expression were already lost. Used by the budget-constrained queue."""
+    r_f = st.r_m if sc.r_fund is None else sc.r_fund
+    prof = np.full(st.H + 1, st.F, float)
+    prof[0] = st.admin_cost
+    if sc.kind == "lump":
+        prof[0] += st.V0
+    elif sc.kind == "rebate":
+        prof[0] += rebate_price_priced(st, r_f, st.n_c, st.exit_hazard if sc.price_exit else 0.0)
+    elif sc.kind == "installment":
+        prof[1:st.n_c + 1] += st.V0 / annuity(r_f, st.n_c)
+    elif sc.kind == "warranty":
+        c = st.V0 / annuity_factor_priced(st, r_f, st.n_c)
+        prof[1:st.n_c + 1] = np.maximum(c, st.F)      # pay c* or factor, not both
+    return prof
+
+
+def queue(st: Setting, sc: Scheme, n_patients: int = 50, ceiling: float = 25e6,
+          years: int = 60):
+    """Treat waiting patients each year only while the worst-case committed
+    outlay of every future year stays under the ceiling. Patients not yet
+    treated cost F a year. Returns the number treated in each year."""
+    prof = commitment_profile(st, sc)
+    span = years + st.H + 2
+    committed = np.zeros(span)
+    committed[0] += sc.fixed_cost
+    waiting, treated = n_patients, []
+    for y in range(years):
+        k_best = 0
+        for k in range(waiting, 0, -1):
+            trial = committed.copy()
+            trial[y:y + st.H + 1] += k * prof
+            trial[y:] += (waiting - k) * st.F
+            if np.all(trial[y:] <= ceiling + 1e-6):
+                k_best = k
+                break
+        committed[y:y + st.H + 1] += k_best * prof
+        committed[y] += (waiting - k_best) * st.F
+        waiting -= k_best
+        treated.append(k_best)
+        if waiting == 0:
+            break
+    treated = np.array(treated + [0] * (years - len(treated)))
+    cum = np.cumsum(treated)
+    done = int(np.argmax(cum >= n_patients)) if cum[-1] >= n_patients else None
+    wait = float((np.arange(years) * treated).sum() / max(cum[-1], 1))
+    return dict(per_year=treated.tolist(), year_all_treated=done,
+                by_year5=int(cum[min(5, years - 1)]), by_year10=int(cum[min(10, years - 1)]),
+                mean_wait_years=wait, untreated=int(n_patients - cum[-1]))
+
+
+def cure_risk_pool(st: Setting, r_fund: float, N: int = 20_000, n: int = 50,
+                   seed: int = 20260729):
+    """Pool of outcome-contingent annuity receivables held by an SPV: realised
+    PV (at r_fund) of n patients' annuity payments relative to the price paid
+    (V0 per patient). Returns the pool loss fraction G = (1 - PV/V0)^+ per
+    scenario, with durability shared or independent as in `st`."""
+    rng = np.random.default_rng(seed)
+    shape = (N, 1) if st.shared_durability else (N, n)
+    k = np.clip(rng.normal(st.k0, st.k_sd, shape), 0.2, None)
+    lam = np.clip(rng.normal(st.lam0, st.lam_sd, shape), 0.5, None)
+    T = lam * (-np.log(rng.random((N, n)))) ** (1 / k)
+    c = st.V0 / annuity_factor_priced(st, r_fund, st.n_c)
+    t = np.arange(1, st.n_c + 1)
+    disc = (1 + r_fund) ** -t
+    pv = c * ((T[:, :, None] >= t[None, None, :]) * disc).sum(-1).mean(1)
+    ratio = pv / st.V0
+    return np.clip(1 - ratio, 0, None), ratio

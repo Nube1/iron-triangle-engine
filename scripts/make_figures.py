@@ -72,10 +72,10 @@ a.legend([plt.Line2D([], [], color=COL[n], lw=1.4, ls=STY[n]["ls"], marker=STY[n
          [SHORT[n] for n in show], loc="upper left", ncol=2, columnspacing=0.8,
          handlelength=2.6, borderaxespad=0.1)
 a.set_xlabel("Year of programme")
-a.set_ylabel("Cohort outlay (US$ million)")
+a.set_ylabel("Programme outlay (US$ million)")
 a.set_title("Five patients a year: instalments stack up")
 a.set_xlim(-0.5, 30)
-a.set_ylim(0, 33)
+a.set_ylim(0, 35)
 
 # panel b: peak annual outlay (95th percentile) by scheme and enrolment
 names = [r["scheme"] for r in J["main"]["staggered"]]

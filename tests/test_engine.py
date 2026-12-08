@@ -249,3 +249,64 @@ def test_rebate_priced_to_participation_constraint():
     pv = simulate(st, Scheme("r", "rebate"), N=200_000).pv.mean()
     assert pv == pytest.approx(3.5e6, rel=0.01)       # rate parity: no saving
     assert rebate_price(3.5e6, .08, 15, 1.8, 12.4) > 3.5e6
+
+
+def test_expected_survival_pricing_meets_participation_constraint():
+    # random durability: priced on E[S(t)], the seller's expected PV is V0
+    st = Setting(r_p=0.08, r_m=0.08, F=0, enrol=(1,))
+    for kind in ("warranty", "rebate"):
+        pv = simulate(st, Scheme(kind, kind), N=200_000).pv.mean()
+        assert pv == pytest.approx(3.5e6, rel=0.005)
+
+
+def test_nominal_pricing_misses_participation_constraint():
+    st = Setting(r_p=0.08, r_m=0.08, F=0, enrol=(1,), pricing="nominal")
+    pv = simulate(st, Scheme("w", "warranty"), N=200_000).pv.mean()
+    assert abs(pv / 3.5e6 - 1) > 0.002
+
+
+def test_total_outlay_includes_waiting_patients_on_factor():
+    st = Setting(enrol=(5,) * 10, k_sd=0, lam_sd=0)
+    r = simulate(st, Scheme("l", "lump"), N=200)
+    # year 0: 5 treated (5 x V0) plus 45 waiting on factor
+    assert r.outlay[0, 0] == pytest.approx(5 * 3.5e6 + 45 * 120_000)
+    assert r.therapy[0, 0] == pytest.approx(5 * 3.5e6)
+    assert np.all(r.outlay >= r.therapy - 1e-6)
+
+
+def test_waiting_factor_does_not_enter_enpc():
+    a = simulate(Setting(enrol=(5,) * 10), Scheme("l", "lump"), N=2000).pv.mean()
+    b = simulate(Setting(enrol=(5,) * 10, pretreatment_factor=False), Scheme("l", "lump"), N=2000).pv.mean()
+    assert a == pytest.approx(b)
+
+
+def test_exit_priced_rebate_meets_participation_with_exit():
+    # with refunds lost on exit, the exit-priced rebate gives the seller V0
+    from itf.payments import rebate_price_priced
+    st = Setting(r_p=0.08, r_m=0.08, F=0, enrol=(1,), exit_hazard=0.1, k_sd=0, lam_sd=0)
+    pv = simulate(st, Scheme("r", "rebate", price_exit=True), N=200_000).pv.mean()
+    assert pv == pytest.approx(3.5e6, rel=0.005)
+    assert rebate_price_priced(st, .08, 15, 0.1) < rebate_price_priced(st, .08, 15, 0.0)
+
+
+def test_queue_respects_ceiling_and_treats_everyone():
+    from itf.payments import queue
+    for kind in ("lump", "installment", "warranty"):
+        q = queue(Setting(), Scheme(kind, kind), ceiling=25e6)
+        assert q["untreated"] == 0 and sum(q["per_year"]) == 50
+    # a lump sum can treat at most floor((25M - 45 x F)/(V0 - F)) patients in year 0
+    q = queue(Setting(), Scheme("l", "lump"), ceiling=25e6)
+    assert q["per_year"][0] == int((25e6 - 50 * 120e3) // (3.5e6 - 120e3))
+
+
+def test_cure_risk_pool_is_fair_on_average():
+    from itf.payments import cure_risk_pool
+    G, ratio = cure_risk_pool(Setting(), 0.058, N=40_000)
+    assert ratio.mean() == pytest.approx(1.0, abs=0.01)
+
+
+def test_admin_and_fixed_costs_enter_enpc():
+    base = simulate(Setting(enrol=(10,)), Scheme("l", "lump"), N=2000).pv.mean()
+    a = simulate(Setting(enrol=(10,), admin_cost=50e3), Scheme("l", "lump"), N=2000).pv.mean()
+    f = simulate(Setting(enrol=(10,)), Scheme("l", "lump", fixed_cost=1e6), N=2000).pv.mean()
+    assert a - base == pytest.approx(50e3) and f - base == pytest.approx(1e5)
