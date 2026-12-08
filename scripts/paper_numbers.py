@@ -8,8 +8,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from itf.payments import (annuity_factor_priced, cure_risk_pool, expected_S,
-                          paired_se, queue, rebate_price_priced)
+from itf.payments import (annuity_factor_priced, cure_risk_pool, cure_risk_rate,
+                          exit_access, expected_S, paired_se, queue,
+                          rebate_price_priced)
 from itf import (ColdChain, LossLaw, OneFactor, Scheme, Setting, TranchePricer,
                  annuity, calibrate_rho, gaussian_default_corr_exact,
                  hazard_from_pd, simulate, surv_annuity, tranche_bounds)
@@ -134,6 +135,41 @@ for label, kw in (("shared", {}), ("independent", dict(shared_durability=False))
                                  P_mezz_hit=float((G > .05).mean()), P_senior_hit=float((G > .15).mean()),
                                  tranche_EL=tr, E_G=float(G.mean()))
 
+# ---------------------------------------------------------- exit also ends supply (access)
+J["exit_access"] = {}
+for h in (0.05, 0.10, 0.20):
+    J["exit_access"][str(h)] = {nm: exit_access(q["per_year"], h)
+                                for nm, q in J["queue"].items() if not nm.startswith("ceiling")}
+    J["exit_access"][str(h)]["Fixed: 5 a year"] = exit_access([5] * 10, h)
+    J["exit_access"][str(h)]["Fixed: 50 in year 0"] = exit_access([50], h)
+
+# ---------------------------------------------------------- cure-risk premium for scheme 5
+J["cure_rate"] = []
+for sh in (0.25, 0.5):
+    r5, sd = cure_risk_rate(Setting(), r_cco, sh, N=N)
+    row = dict(sharpe=sh, sd_ratio=sd, rate=r5)
+    for tag, enrol in [("staggered", (5,) * 10), ("together", (50,))]:
+        s_ = simulate(Setting(enrol=enrol, budget=CEIL), Scheme("a5", "warranty", r_fund=r5), N, SEED).summary(CEIL)
+        row[tag] = dict(ENPC=s_["ENPC_mean"], CVaR95=s_["CVaR95"], peak=s_["max_annual_p95"],
+                        breach=s_["P(breach ceiling)"])
+    J["cure_rate"].append(row)
+for tag, enrol in [("staggered", (5,) * 10)]:
+    pass
+
+# ---------------------------------------------------------- manufacturer discount rate
+J["rm"] = []
+for rm in (0.06, 0.08, 0.10):
+    row = {"r_m": rm}
+    st = Setting(enrol=(5,) * 10, budget=CEIL, r_m=rm)
+    for sc in schemes[:4]:
+        s_ = simulate(st, sc, N, SEED).summary(CEIL)
+        row[sc.name] = dict(ENPC=s_["ENPC_mean"], CVaR95=s_["CVaR95"], breach=s_["P(breach ceiling)"])
+    J["rm"].append(row)
+
+# ---------------------------------------------------------- tranche RPV01 for spread reconciliation
+for A, D in [(0, .05), (.05, .15), (.15, 1), (0, 1)]:
+    J["cco"]["tranches"][f"{A:.2f}-{D:.2f}"]["rpv01"] = pr.legs(A, D)[1]
+
 # ---------------------------------------------------------- administration and SPV fixed costs
 J["costs"] = []
 for adm in (0, 25e3, 50e3, 100e3):
@@ -222,6 +258,9 @@ print("exit repriced", [(e["h"], round(e["P_repriced"] / 1e6, 3), round(e["Rebat
 print("costs")
 for r in J["costs"]:
     print(" ", r["admin"], r["fixed"], {k: (round(v["ENPC"] / 1e6, 3), round(v["peak"] / 1e6, 2), round(v["breach"], 3)) for k, v in r.items() if isinstance(v, dict)})
+print("exit_access", json.dumps({h: {k[:28]: (round(v["expected_treated"], 1), round(v["expected_by_year10"], 1), round(v["P_all_treated"], 3)) for k, v in d.items()} for h, d in J["exit_access"].items()}, indent=1))
+print("cure_rate", json.dumps(J["cure_rate"], indent=1, default=float))
+print("rm", json.dumps([{k: (v if not isinstance(v, dict) else (round(v["ENPC"] / 1e6, 3), round(v["CVaR95"] / 1e6, 3), round(v["breach"], 3))) for k, v in r.items()} for r in J["rm"]], indent=1))
 print("durability")
 for r in J["durability"]:
     print(" ", r["variant"])

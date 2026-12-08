@@ -310,3 +310,18 @@ def test_admin_and_fixed_costs_enter_enpc():
     a = simulate(Setting(enrol=(10,), admin_cost=50e3), Scheme("l", "lump"), N=2000).pv.mean()
     f = simulate(Setting(enrol=(10,)), Scheme("l", "lump", fixed_cost=1e6), N=2000).pv.mean()
     assert a - base == pytest.approx(50e3) and f - base == pytest.approx(1e5)
+
+
+def test_exit_access_bounds():
+    from itf.payments import exit_access
+    a = exit_access([50], 0.1)
+    assert a["expected_treated"] == pytest.approx(50) and a["P_all_treated"] == 1
+    b = exit_access([5] * 10, 0.1)
+    assert b["expected_treated"] < 50 and b["P_all_treated"] == pytest.approx(np.exp(-0.9))
+
+
+def test_cure_risk_rate_rises_with_price_of_risk():
+    from itf.payments import cure_risk_rate
+    r0, _ = cure_risk_rate(Setting(), 0.058, 0.0, N=5000)
+    r1, sd = cure_risk_rate(Setting(), 0.058, 0.5, N=5000)
+    assert r0 == pytest.approx(0.058, abs=1e-6) and r1 > r0 and sd > 0

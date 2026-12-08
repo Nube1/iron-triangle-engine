@@ -330,3 +330,33 @@ def cure_risk_pool(st: Setting, r_fund: float, N: int = 20_000, n: int = 50,
     pv = c * ((T[:, :, None] >= t[None, None, :]) * disc).sum(-1).mean(1)
     ratio = pv / st.V0
     return np.clip(1 - ratio, 0, None), ratio
+
+
+def exit_access(per_year, h: float, n_patients: int = 50):
+    """Access when exit also ends supply: patients scheduled in programme year y
+    (y = 0, 1, ...) are treated only if the manufacturer has not exited by the
+    start of that year. Exit time ~ Exp(h). Returns expected number treated,
+    expected number treated by year 10 (years 0-9) and P(all treated)."""
+    n = np.asarray(per_year, float)
+    y = np.arange(n.size)
+    surv = np.exp(-h * y)
+    last = int(np.max(np.nonzero(n)[0])) if n.sum() else 0
+    return dict(expected_treated=float((n * surv).sum()),
+                expected_by_year10=float((n[:10] * surv[:10]).sum()),
+                P_all_treated=float(np.exp(-h * last)),
+                expected_untreated=float(n_patients - (n * surv).sum()))
+
+
+def cure_risk_rate(st: Setting, r_base: float, sharpe: float, N: int = 20_000,
+                   seed: int = 20260729):
+    """All-in rate for scheme 5 once investors charge for common cure risk.
+    Investors value the pool at its expected PV less a haircut of `sharpe`
+    standard deviations of the PV ratio (a certainty-equivalent rule). The
+    rate r5 solves A(r5) = A(r_base) (1 - sharpe * sd), so the payer's c*
+    rises enough to restore the investors' value."""
+    from scipy.optimize import brentq
+    _, ratio = cure_risk_pool(st, r_base, N=N, seed=seed)
+    sd = float(ratio.std())
+    target = annuity_factor_priced(st, r_base, st.n_c) * (1 - sharpe * sd)
+    r5 = brentq(lambda r: annuity_factor_priced(st, r, st.n_c) - target, r_base, 0.5)
+    return r5, sd

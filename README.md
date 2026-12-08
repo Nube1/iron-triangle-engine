@@ -17,7 +17,7 @@ A pricing and testing engine for financing one-time haemophilia gene therapies i
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q          # 40 tests
+python -m pytest -q          # 42 tests
 python scripts/run_all.py        # writes results/RESULTS.md
 python scripts/paper_numbers.py  # every number in the manuscript -> results/paper_numbers.json
 python scripts/make_figures.py   # Figures 1 and 2 -> results/figures/
@@ -35,6 +35,13 @@ python scripts/make_figures.py   # Figures 1 and 2 -> results/figures/
 - The manuscript's Proposition 3 numbers. At equal discount rates, no payment scheme may save money.
 - A fairly priced hedge must not lower expected cost.
 - The warranty's success premium has an exact cap.
+
+## Reproducibility
+
+All simulations use seed 20260729 with common random numbers across schemes
+(20,000 scenarios). Results in the manuscript were produced with Python 3.13.18, NumPy 2.5.3, SciPy 1.18.1.
+`scripts/paper_numbers.py` writes every number to `results/paper_numbers.json`;
+`scripts/make_figures.py` draws both figures from that file.
 
 ## Licence
 

@@ -27,19 +27,23 @@
   "tranches": {
    "0.00-0.05": {
     "spread_bp": 1099.4225185540554,
-    "coupon": 0.15481046883811783
+    "coupon": 0.15481046883811783,
+    "rpv01": 5.784527612352722
    },
    "0.05-0.15": {
     "spread_bp": 238.4906922064016,
-    "coupon": 0.06824097607940488
+    "coupon": 0.06824097607940488,
+    "rpv01": 9.637514258791214
    },
    "0.15-1.00": {
     "spread_bp": 5.289031199075411,
-    "coupon": 0.044791791270500675
+    "coupon": 0.044791791270500675,
+    "rpv01": 10.897204609357727
    },
    "0.00-1.00": {
     "spread_bp": 56.755482283374825,
-    "coupon": 0.049966910168544244
+    "coupon": 0.049966910168544244,
+    "rpv01": 10.515601724450825
    }
   }
  },
@@ -3026,6 +3030,265 @@
    "E_G": 0.023494036754296458
   }
  },
+ "exit_access": {
+  "0.05": {
+   "Lump sum": {
+    "expected_treated": 40.33880431584481,
+    "expected_by_year10": 40.33880431584481,
+    "P_all_treated": 0.6376281516217733,
+    "expected_untreated": 9.661195684155189
+   },
+   "Instalments (manufacturer funds, 8%)": {
+    "expected_treated": 47.88946621096406,
+    "expected_by_year10": 46.0,
+    "P_all_treated": 0.4723665527410147,
+    "expected_untreated": 2.110533789035941
+   },
+   "Outcome-based annuity (8%)": {
+    "expected_treated": 45.25129897466913,
+    "expected_by_year10": 41.0,
+    "P_all_treated": 0.4723665527410147,
+    "expected_untreated": 4.748701025330867
+   },
+   "Lump sum with outcome rebate": {
+    "expected_treated": 38.10258860523638,
+    "expected_by_year10": 32.27104345267585,
+    "P_all_treated": 0.5488116360940264,
+    "expected_untreated": 11.897411394763623
+   },
+   "Outcome-based annuity, CCO-funded": {
+    "expected_treated": 48.417099658223044,
+    "expected_by_year10": 47.0,
+    "P_all_treated": 0.4723665527410147,
+    "expected_untreated": 1.5829003417769556
+   },
+   "Instalments, CCO-funded": {
+    "expected_treated": 50.0,
+    "expected_by_year10": 50.0,
+    "P_all_treated": 1.0,
+    "expected_untreated": 0.0
+   },
+   "Fixed: 5 a year": {
+    "expected_treated": 40.33880431584481,
+    "expected_by_year10": 40.33880431584481,
+    "P_all_treated": 0.6376281516217733,
+    "expected_untreated": 9.661195684155189
+   },
+   "Fixed: 50 in year 0": {
+    "expected_treated": 50.0,
+    "expected_by_year10": 50.0,
+    "P_all_treated": 1.0,
+    "expected_untreated": 0.0
+   }
+  },
+  "0.1": {
+   "Lump sum": {
+    "expected_treated": 33.21266330643594,
+    "expected_by_year10": 33.21266330643594,
+    "P_all_treated": 0.4065696597405991,
+    "expected_untreated": 16.787336693564058
+   },
+   "Instalments (manufacturer funds, 8%)": {
+    "expected_treated": 46.892520640593716,
+    "expected_by_year10": 46.0,
+    "P_all_treated": 0.22313016014842982,
+    "expected_untreated": 3.107479359406284
+   },
+   "Outcome-based annuity (8%)": {
+    "expected_treated": 43.00817144133587,
+    "expected_by_year10": 41.0,
+    "P_all_treated": 0.22313016014842982,
+    "expected_untreated": 6.991828558664132
+   },
+   "Lump sum with outcome rebate": {
+    "expected_treated": 29.975521168451245,
+    "expected_by_year10": 26.57013064514875,
+    "P_all_treated": 0.301194211912202,
+    "expected_untreated": 20.024478831548755
+   },
+   "Outcome-based annuity, CCO-funded": {
+    "expected_treated": 47.66939048044529,
+    "expected_by_year10": 47.0,
+    "P_all_treated": 0.22313016014842982,
+    "expected_untreated": 2.330609519554713
+   },
+   "Instalments, CCO-funded": {
+    "expected_treated": 50.0,
+    "expected_by_year10": 50.0,
+    "P_all_treated": 1.0,
+    "expected_untreated": 0.0
+   },
+   "Fixed: 5 a year": {
+    "expected_treated": 33.21266330643594,
+    "expected_by_year10": 33.21266330643594,
+    "P_all_treated": 0.4065696597405991,
+    "expected_untreated": 16.787336693564058
+   },
+   "Fixed: 50 in year 0": {
+    "expected_treated": 50.0,
+    "expected_by_year10": 50.0,
+    "P_all_treated": 1.0,
+    "expected_untreated": 0.0
+   }
+  },
+  "0.2": {
+   "Lump sum": {
+    "expected_treated": 23.85028711283181,
+    "expected_by_year10": 23.85028711283181,
+    "P_all_treated": 0.16529888822158653,
+    "expected_untreated": 26.14971288716819
+   },
+   "Instalments (manufacturer funds, 8%)": {
+    "expected_treated": 46.19914827347146,
+    "expected_by_year10": 46.0,
+    "P_all_treated": 0.049787068367863944,
+    "expected_untreated": 3.800851726528542
+   },
+   "Outcome-based annuity (8%)": {
+    "expected_treated": 41.44808361531078,
+    "expected_by_year10": 41.0,
+    "P_all_treated": 0.049787068367863944,
+    "expected_untreated": 8.551916384689221
+   },
+   "Lump sum with outcome rebate": {
+    "expected_treated": 20.24621936324006,
+    "expected_by_year10": 19.08022969026545,
+    "P_all_treated": 0.09071795328941247,
+    "expected_untreated": 29.75378063675994
+   },
+   "Outcome-based annuity, CCO-funded": {
+    "expected_treated": 47.149361205103595,
+    "expected_by_year10": 47.0,
+    "P_all_treated": 0.049787068367863944,
+    "expected_untreated": 2.8506387948964047
+   },
+   "Instalments, CCO-funded": {
+    "expected_treated": 50.0,
+    "expected_by_year10": 50.0,
+    "P_all_treated": 1.0,
+    "expected_untreated": 0.0
+   },
+   "Fixed: 5 a year": {
+    "expected_treated": 23.85028711283181,
+    "expected_by_year10": 23.85028711283181,
+    "P_all_treated": 0.16529888822158653,
+    "expected_untreated": 26.14971288716819
+   },
+   "Fixed: 50 in year 0": {
+    "expected_treated": 50.0,
+    "expected_by_year10": 50.0,
+    "P_all_treated": 1.0,
+    "expected_untreated": 0.0
+   }
+  }
+ },
+ "cure_rate": [
+  {
+   "sharpe": 0.25,
+   "sd_ratio": 0.09627357669492348,
+   "rate": 0.0629225255819589,
+   "staggered": {
+    "ENPC": 3365097.24115579,
+    "CVaR95": 3735617.344609851,
+    "peak": 24237923.85374458,
+    "breach": 0.01835
+   },
+   "together": {
+    "ENPC": 3365097.24115579,
+    "CVaR95": 3735617.344609851,
+    "peak": 26724913.4701643,
+    "breach": 0.99115
+   }
+  },
+  {
+   "sharpe": 0.5,
+   "sd_ratio": 0.09627357669492348,
+   "rate": 0.06786672114673181,
+   "staggered": {
+    "ENPC": 3440935.6839936506,
+    "CVaR95": 3823907.7986574853,
+    "peak": 24832587.724019572,
+    "breach": 0.04165
+   },
+   "together": {
+    "ENPC": 3440935.6839936506,
+    "CVaR95": 3823907.798657485,
+    "peak": 27400667.868204057,
+    "breach": 0.9958
+   }
+  }
+ ],
+ "rm": [
+  {
+   "r_m": 0.06,
+   "Lump sum": {
+    "ENPC": 3865818.4670433295,
+    "CVaR95": 4004748.2811552705,
+    "breach": 0.0
+   },
+   "Instalments (manufacturer funds, 8%)": {
+    "ENPC": 3186855.3395299516,
+    "CVaR95": 3325785.1536418926,
+    "breach": 0.0
+   },
+   "Outcome-based annuity (8%)": {
+    "ENPC": 3320580.4867697386,
+    "CVaR95": 3683791.892034835,
+    "breach": 0.007
+   },
+   "Lump sum with outcome rebate": {
+    "ENPC": 4080505.77998143,
+    "CVaR95": 4420373.784268244,
+    "breach": 1.0
+   }
+  },
+  {
+   "r_m": 0.08,
+   "Lump sum": {
+    "ENPC": 3865818.4670433295,
+    "CVaR95": 4004748.2811552705,
+    "breach": 0.0
+   },
+   "Instalments (manufacturer funds, 8%)": {
+    "ENPC": 3566785.8983701332,
+    "CVaR95": 3705715.7124820747,
+    "breach": 0.00945
+   },
+   "Outcome-based annuity (8%)": {
+    "ENPC": 3629749.619502301,
+    "CVaR95": 4043727.2220167755,
+    "breach": 0.20965
+   },
+   "Lump sum with outcome rebate": {
+    "ENPC": 3948822.879406987,
+    "CVaR95": 4272423.680557188,
+    "breach": 1.0
+   }
+  },
+  {
+   "r_m": 0.1,
+   "Lump sum": {
+    "ENPC": 3865818.4670433295,
+    "CVaR95": 4004748.2811552705,
+    "breach": 0.0
+   },
+   "Instalments (manufacturer funds, 8%)": {
+    "ENPC": 3968017.5350999045,
+    "CVaR95": 4106947.3492118455,
+    "breach": 0.97605
+   },
+   "Outcome-based annuity (8%)": {
+    "ENPC": 3948784.116803978,
+    "CVaR95": 4415159.292754214,
+    "breach": 0.7083
+   },
+   "Lump sum with outcome rebate": {
+    "ENPC": 3843524.7127678413,
+    "CVaR95": 4154120.9564522235,
+    "breach": 1.0
+   }
+  }
+ ],
  "costs": [
   {
    "admin": 0,
